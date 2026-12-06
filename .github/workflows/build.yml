@@ -1,0 +1,69 @@
+name: Build 3DS app
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      addrs:
+        description: Crash addresses to look up (hex, space separated)
+        default: ''
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm
+    steps:
+      - uses: actions/checkout@v4
+      - run: ls /opt/devkitpro/portlibs/3ds/include/zlib.h || (dkp-pacman -Sy --noconfirm 3ds-zlib)
+      - run: make -j4
+      - name: Look up crash addresses
+        if: ${{ inputs.addrs != '' }}
+        env:
+          ADDRS: ${{ inputs.addrs }}
+        run: |
+          case "$ADDRS" in *[!0-9a-fA-Fx\ ]*) echo "Only hex addresses, please"; exit 1;; esac
+          /opt/devkitpro/devkitARM/bin/arm-none-eabi-addr2line -f -i -C -e warblade.elf $ADDRS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: warblade-3dsx
+          path: warblade.3dsx
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debug-symbols
+          path: |
+            warblade.elf
+            warblade.syms
+            warblade.map
+
+  cia:
+    needs: build
+    runs-on: ubuntu-latest      # makerom needs a newer system than the build container
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: debug-symbols
+      - name: Get makerom and bannertool
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -x
+          mkdir -p tools-bin dl
+          url=$(curl -s -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/3DSGuy/Project_CTR/releases/latest | grep -o 'https://[^"]*makerom[^"]*' | grep -i -E 'ubuntu|linux' | head -1)
+          echo "makerom: $url"; curl -sL -o dl/makerom.zip "$url"
+          unzip -o dl/makerom.zip -d dl/makerom
+          cp "$(find dl/makerom -type f -name makerom | head -1)" tools-bin/
+          url=$(curl -s -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/diasurgical/bannertool/releases/latest | grep -o 'https://[^"]*\.zip' | head -1)
+          echo "bannertool: $url"; curl -sL -o dl/bannertool.zip "$url"
+          unzip -o dl/bannertool.zip -d dl/bannertool
+          cp "$(find dl/bannertool -type f -name bannertool -path '*x86_64*' | head -1)" tools-bin/
+          chmod +x tools-bin/*
+          echo "$PWD/tools-bin" >> $GITHUB_PATH
+      # No game files here: this .cia reads them from sdmc:/3ds/warblade/data/.
+      - run: touch warblade.elf && make -o warblade.elf warblade-barebones.cia && mv warblade-barebones.cia warblade.cia
+      - uses: actions/upload-artifact@v4
+        with:
+          name: warblade-cia
+          path: warblade.cia
+          if-no-files-found: error

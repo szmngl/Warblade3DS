@@ -1,0 +1,16 @@
+build/
+*.elf
+*.3dsx
+*.smdh
+*.cia
+*.map
+*.syms
+/tools-bin/
+/dl/
+# Game files are never part of this repository: put your own in gamedata/ (see README)
+gamedata/
+*.pac
+*.mus
+*.mp3
+*.ogg
+/data/
