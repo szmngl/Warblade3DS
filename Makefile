@@ -20,6 +20,13 @@ GAME_SRC := $(shell find game/src -name '*.c')
 PORT_SRC := $(wildcard port/*.c)
 GAME_OBJ := $(patsubst %.c,build/%.o,$(GAME_SRC))
 PORT_OBJ := $(patsubst %.c,build/%.o,$(PORT_SRC))
+# libxmp (MIT, port/libxmp/COPYING): plays the game's tracker music (.mus). As WarbladeSR builds
+# it: every format loader, no archive depackers, no ProWizard.
+XMP_SRC  := $(wildcard port/libxmp/src/*.c port/libxmp/src/loaders/*.c)
+XMP_OBJ  := $(patsubst %.c,build/%.o,$(XMP_SRC))
+XMPFLAGS := $(ARCH) -O2 -g -mword-relocations -ffunction-sections -fno-strict-aliasing -std=gnu17 -D__3DS__ -w \
+            -DLIBXMP_STATIC -DLIBXMP_NO_DEPACKERS -DLIBXMP_NO_PROWIZARD -DHAVE_POWF \
+            -Iport/libxmp/include -Iport/libxmp/src
 HEADERS  := $(wildcard game/include/*.h port/*.h port/*.inc port/include/*.h)
 
 all: warblade.3dsx
@@ -34,11 +41,15 @@ build/game/%.o: game/%.c $(HEADERS)
 # and those accesses land on unrelated globals (the Deja vu crash, sound volumes at boot).
 build/game/src/data/globals.o: GAMEFLAGS += -fno-toplevel-reorder -fno-common
 
+build/port/libxmp/%.o: port/libxmp/%.c
+	@mkdir -p $(dir $@)
+	$(CC) $(XMPFLAGS) -c $< -o $@
+
 build/port/%.o: port/%.c $(HEADERS)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-warblade.elf: $(GAME_OBJ) $(PORT_OBJ)
+warblade.elf: $(GAME_OBJ) $(PORT_OBJ) $(XMP_OBJ)
 	$(CC) $(LDFLAGS) $^ $(LIBS) -o $@
 	$(NM) -n $@ > warblade.syms
 

@@ -16,7 +16,7 @@ bool SndDecodeFile(const char *path, SndPcm *out);     // .mp3 or .ogg
 
 // A file decoded a piece at a time (music), always as stereo.
 typedef struct SndStream SndStream;
-SndStream *SndStreamOpen(const char *path);              // .mp3 or .ogg
+SndStream *SndStreamOpen(const char *path);              // .mp3, .ogg or a tracker module
 void       SndStreamClose(SndStream *s);
 unsigned   SndStreamRate(const SndStream *s);
 unsigned   SndStreamChannels(const SndStream *s);

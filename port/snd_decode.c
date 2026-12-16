@@ -1,5 +1,6 @@
 // snd_decode.c: decodes a sound file (MP3/OGG) to 16-bit mono, at most MAX_RATE Hz, for the
-// 3DS sound chip. Kept free of 3DS headers so it can be tested on a PC.
+// 3DS sound chip, and plays music (MP3, OGG or a tracker module through libxmp) a piece at a
+// time. Kept free of 3DS headers so it can be tested on a PC.
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -13,6 +14,9 @@
 
 #define STB_VORBIS_NO_PUSHDATA_API
 #include "stb_vorbis.inc"
+
+#define LIBXMP_STATIC
+#include "libxmp/include/xmp.h"
 
 static const char *Ext(const char *path)
 {
@@ -128,7 +132,15 @@ static uint64_t EstimateMp3Frames(const char *path, unsigned rate, unsigned *kbp
     return 0;
 }
 
+#define MOD_RATE     32000          // tracker modules are mixed at this rate
+#define MOD_MAX_SIZE (16u << 20)    // larger files are not taken for modules
+#define MOD_KEEP     4              // closed modules kept loaded, up to MOD_KEEP_BYTES of files
+#define MOD_KEEP_BYTES (6u << 20)
+
 struct SndStream {
+    xmp_context xmp;                // a tracker module (the game's .mus files), or NULL
+    char modPath[256];              // the module's file, for keeping it loaded once closed
+    long modSize;
     bool isMp3;
     drmp3 mp3;
     FILE *file;                     // MP3: read through these callbacks, from byte `base` on
@@ -182,6 +194,122 @@ static bool Mp3Start(SndStream *s, long base)
     return true;
 }
 
+// Reads a whole file into memory (one read: quick on the SD card). NULL if it can't.
+static void *ReadWhole(const char *path, long *sizeOut)
+{
+    FILE *f = fopen(path, "rb");
+    void *data = NULL;
+    long size;
+
+    if (!f)
+        return NULL;
+    if (fseek(f, 0, SEEK_END) == 0 && (size = ftell(f)) > 0 && (unsigned long)size <= MOD_MAX_SIZE &&
+        fseek(f, 0, SEEK_SET) == 0 && (data = malloc((size_t)size)) != NULL) {
+        if (fread(data, 1, (size_t)size, f) != (size_t)size) {
+            free(data);
+            data = NULL;
+        }
+        *sizeOut = size;
+    }
+    fclose(f);
+    return data;
+}
+
+// Closed modules stay loaded (newest first) while they fit, so the game's restarts of a song
+// at its end, and the level music coming back after the shop, don't read and parse the file
+// again (a pause of a frame or more on the 3DS). Only the main thread opens and closes music.
+static struct { xmp_context xmp; char path[256]; long size; } s_kept[MOD_KEEP];
+
+static void ModFree(xmp_context xmp)
+{
+    xmp_release_module(xmp);
+    xmp_free_context(xmp);
+}
+
+static void ModKeep(xmp_context xmp, const char *path, long size)
+{
+    long total = size;
+    int i;
+
+    if (!path[0] || (unsigned long)size > MOD_KEEP_BYTES) {
+        ModFree(xmp);
+        return;
+    }
+    // This one goes first; the older ones follow while they fit, the rest are let go.
+    if (s_kept[MOD_KEEP - 1].xmp)
+        ModFree(s_kept[MOD_KEEP - 1].xmp);
+    memmove(&s_kept[1], &s_kept[0], sizeof(s_kept[0]) * (MOD_KEEP - 1));
+    s_kept[0].xmp = xmp;
+    s_kept[0].size = size;
+    snprintf(s_kept[0].path, sizeof(s_kept[0].path), "%s", path);
+    for (i = 1; i < MOD_KEEP; i++) {
+        if (!s_kept[i].xmp)
+            continue;
+        if ((unsigned long)(total + s_kept[i].size) <= MOD_KEEP_BYTES) {
+            total += s_kept[i].size;
+        } else {
+            ModFree(s_kept[i].xmp);
+            s_kept[i].xmp = NULL;
+        }
+    }
+}
+
+static xmp_context ModTake(const char *path, long *sizeOut)
+{
+    int i;
+
+    for (i = 0; i < MOD_KEEP; i++) {
+        if (s_kept[i].xmp && strcmp(s_kept[i].path, path) == 0) {
+            xmp_context xmp = s_kept[i].xmp;
+            *sizeOut = s_kept[i].size;
+            memmove(&s_kept[i], &s_kept[i + 1], sizeof(s_kept[0]) * (MOD_KEEP - 1 - i));
+            memset(&s_kept[MOD_KEEP - 1], 0, sizeof(s_kept[0]));
+            return xmp;
+        }
+    }
+    return NULL;
+}
+
+// Opens a tracker module (MOD, XM, S3M, IT and the other formats libxmp knows), whatever the
+// file is called: the game's are .mus. It is mixed to stereo at MOD_RATE and plays forever.
+static bool ModOpen(SndStream *s, const char *path)
+{
+    struct xmp_frame_info fi;
+    long size = 0;
+
+    if (strlen(path) < sizeof(s->modPath))
+        s->xmp = ModTake(path, &size);
+    if (!s->xmp) {
+        void *data = ReadWhole(path, &size);
+        int ok;
+
+        if (!data)
+            return false;
+        s->xmp = xmp_create_context();
+        ok = s->xmp && xmp_load_module_from_memory(s->xmp, data, size) == 0;
+        free(data);                 // libxmp keeps its own copy of what it needs
+        if (!ok) {
+            if (s->xmp)
+                xmp_free_context(s->xmp);
+            s->xmp = NULL;
+            return false;
+        }
+    }
+    if (xmp_start_player(s->xmp, MOD_RATE, 0) != 0) {
+        ModFree(s->xmp);
+        s->xmp = NULL;
+        return false;
+    }
+    if (strlen(path) < sizeof(s->modPath))
+        strcpy(s->modPath, path);
+    s->modSize = size;
+    xmp_get_frame_info(s->xmp, &fi);
+    s->channels = 2;
+    s->rate = MOD_RATE;
+    s->length = fi.total_time > 0 ? (uint64_t)fi.total_time * MOD_RATE / 1000 : 0;
+    return true;
+}
+
 SndStream *SndStreamOpen(const char *path)
 {
     SndStream *s = calloc(1, sizeof(SndStream));
@@ -189,6 +317,12 @@ SndStream *SndStreamOpen(const char *path)
 
     if (!s)
         return NULL;
+    if (strcasecmp(ext, "mp3") != 0 && strcasecmp(ext, "ogg") != 0) {
+        if (ModOpen(s, path))
+            return s;
+        free(s);
+        return NULL;
+    }
     if (strcasecmp(ext, "mp3") == 0 && (s->file = fopen(path, "rb")) != NULL &&
         setvbuf(s->file, NULL, _IOFBF, 32 * 1024) == 0 && fseek(s->file, 0, SEEK_END) == 0 &&
         (s->size = ftell(s->file)) > 0 && Mp3Start(s, 0)) {
@@ -217,6 +351,10 @@ void SndStreamClose(SndStream *s)
 {
     if (!s)
         return;
+    if (s->xmp) {
+        xmp_end_player(s->xmp);
+        ModKeep(s->xmp, s->modPath, s->modSize);
+    }
     if (s->isMp3)
         drmp3_uninit(&s->mp3);
     if (s->file)
@@ -233,7 +371,11 @@ uint64_t SndStreamPos(const SndStream *s)      { return s->pos; }
 
 void SndStreamSeek(SndStream *s, uint64_t frame)
 {
-    if (s->file) {                      // MP3
+    if (s->xmp) {                       // module: to the pattern playing at that moment
+        if (s->length)
+            frame %= s->length;
+        xmp_seek_time(s->xmp, (int)(frame * 1000 / MOD_RATE));
+    } else if (s->file) {               // MP3
         if (frame == 0 || s->kbps == 0 || s->rate == 0) {
             if (s->base != 0 || !s->isMp3)
                 Mp3Start(s, 0);
@@ -260,6 +402,14 @@ void SndStreamRead(SndStream *s, int16_t *out, unsigned frames)
     unsigned done = 0;
     bool looped = false;
 
+    if (s->xmp) {                       // module: libxmp loops it by itself
+        if (xmp_play_buffer(s->xmp, out, (int)(frames * 2 * sizeof(int16_t)), 0) != 0)
+            memset(out, 0, frames * 2 * sizeof(int16_t));
+        s->pos += frames;
+        if (s->length && s->pos >= s->length)
+            s->pos %= s->length;
+        return;
+    }
     while (done < frames) {
         unsigned want = frames - done, got;
         if (want > 1024)

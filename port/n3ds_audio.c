@@ -3,8 +3,8 @@
 //   file on the SD card (filecache.c). Each voice playing it is a hardware channel; the chip does pitch, volume and pan.
 // - A sample has a fixed number of voices; when all are busy, SampleGetVoice takes over the
 //   quietest one (BASS_SAMPLE_OVER_VOL), and the old voice's handle goes stale.
-// - Music is streamed: MP3/OGG decoded a piece at a time into a ring of buffers, refilled
-//   from AudioTick (called every frame). Tracker modules (.mus) play their .mp3 versions.
+// - Music is streamed: MP3/OGG decoded, or a tracker module (.mus) mixed by libxmp, a piece at
+//   a time into a ring of buffers, refilled by the music thread. A missing .mus plays its .mp3.
 // - Slides (fades, pitch bends) are stepped every frame by AudioTick.
 #include <3ds.h>
 #include <stdio.h>
@@ -645,18 +645,31 @@ void StreamFree(AudioHandle stream)
     UNLOCK();
 }
 
-// Tracker modules play the .mp3 that comes with each of them.
+// Tracker modules (the game's .mus files) are played by libxmp. When a module isn't there,
+// the .mp3 of the same name plays instead, so the music never goes silent.
 AudioHandle MusicLoad(const char *file)
 {
+    static int logged;              // say once which kind of music plays (L+R log)
     char path[512];
     const char *dot = strrchr(file, '.');
     size_t n = dot ? (size_t)(dot - file) : strlen(file);
+    AudioHandle h = StreamLoad(file);
 
-    if (n + 5 > sizeof(path))
-        return 0;
+    if (h || (dot && strcasecmp(dot, ".mp3") == 0) || n + 5 > sizeof(path)) {
+        if (h && !(logged & 1) && dot && strcasecmp(dot, ".mus") == 0) {
+            PortLog("Music: tracker modules (.mus)\n");
+            logged |= 1;
+        }
+        return h;
+    }
     memcpy(path, file, n);
     strcpy(path + n, ".mp3");
-    return StreamLoad(path);
+    h = StreamLoad(path);
+    if (h && !(logged & 2) && dot && strcasecmp(dot, ".mus") == 0) {
+        PortLog("Music: no %s, playing the .mp3\n", strrchr(file, '/') ? strrchr(file, '/') + 1 : file);
+        logged |= 2;
+    }
+    return h;
 }
 
 void MusicFree(AudioHandle music) { StreamFree(music); }

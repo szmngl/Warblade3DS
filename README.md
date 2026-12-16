@@ -15,8 +15,8 @@ Made and tested on a New 2DS XL with Luma3DS. Older 3DS models are untested.
 2. Copy your game's `data` folder to `sdmc:/3ds/warblade/data/`:
    - `warblade.pac`
    - `samples/` (sounds and voices)
-   - `music/` with the MP3 (or OGG) versions of the songs. Tracker modules (`.mus`) are not
-     played.
+   - `music/`: the tracker modules (`.mus`) and their MP3 versions. Settings -> Music picks
+     MOD (the modules) or MP3; a song whose `.mus` is missing plays its `.mp3`.
 3. Sound needs the DSP firmware dump: Rosalina menu (L + Down + SELECT) -> Miscellaneous options
    -> Dump DSP firmware. It creates `sdmc:/3ds/dspfirm.cdc`.
 4. The first start converts every picture and sound for the 3DS (progress bars, a few minutes).
@@ -106,7 +106,8 @@ is ignored by git: never commit game files.
 ## Code layout
 - `game/`: the WarbladeSR game code.
 - `port/`: the 3DS platform layer: `n3ds.c` (graphics, input, files, settings panel),
-  `n3ds_audio.c` (sound), `filecache.c` (converted-files cache), `picture.c`, `snd_decode.c`,
+  `n3ds_audio.c` (sound), `filecache.c` (converted-files cache), `picture.c`, `snd_decode.c`
+  (MP3, OGG and tracker music), `libxmp/` (the tracker player),
   `compat.c` / `compat.h` (MSVC runtime functions).
 - `meta/`: `.cia` settings (`app.rsf`), boot logo, generic banner, icon and banner sound.
 
@@ -116,5 +117,7 @@ is ignored by git: never commit game files.
 - [devkitPro](https://devkitpro.org/) (devkitARM, libctru, citro2d, citro3d).
 - [dr_mp3](https://github.com/mackron/dr_libs) (David Reid), [stb_image and stb_vorbis](https://github.com/nothings/stb)
   (Sean Barrett).
+- [libxmp](https://github.com/libxmp/libxmp) 4.6.3 (Claudio Matsuoka, Hipolito Carraro Jr and
+  contributors; MIT, `port/libxmp/COPYING`), for the tracker music.
 - `meta/app.rsf` and the boot logo from [Steveice10/buildtools](https://github.com/Steveice10/buildtools);
   makerom from [3DSGuy/Project_CTR](https://github.com/3DSGuy/Project_CTR); bannertool.
