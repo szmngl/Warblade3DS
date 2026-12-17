@@ -1374,6 +1374,16 @@ int MaskCollide(int x1, int y1, int x2, int y2, int x3, int y3, int x4, int y4,
         return 0;
     if ((g_ovH - 1) * pitchB + g_idxB + g_ovW - 1 > (hB - 1) * pitchB + g_idxB + pitchB - 1)
         return 0;
+    // Port: the checks above don't bound the start of the read (g_idx cancels out). An enemy
+    // still flashing in isn't drawn, so its frame rectangle is the slot's previous enemy's,
+    // which can lie past the end of this enemy's mask (seen headless on Ace, levels 94 and 146:
+    // y 342 in a 96-line sheet, ~150 KB past the mask). The original read whatever memory was
+    // there; on the 3DS that can be unmapped (a crash). Like MaskCollide2's checks: a miss.
+    if (g_ovH > 1 && g_ovW > 1 &&
+        (g_idxA < 0 || g_idxB < 0 ||
+         (g_ovH - 2) * pitchA + g_idxA + g_ovW - 2 >= pitchA * hA ||
+         (g_ovH - 2) * pitchB + g_idxB + g_ovW - 2 >= pitchB * hB))
+        return 0;
 
     for (i = 0; i < g_ovH - 1; i++) {
         for (j = 0; j < g_ovW - 1; j++) {
