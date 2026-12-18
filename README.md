@@ -6,7 +6,7 @@ decompilation of Warblade 1.34 by bbepis, with a 3DS platform layer in place of 
 
 **No game files are included.** You need your own copy of Warblade 1.34's `data` folder.
 
-Needs a **New** 3DS family console: New 3DS, New 3DS XL, New 2DS XL or New 2DS. Made and tested
+Needs a **New** 3DS family console: New 3DS, New 3DS XL or New 2DS XL. Made and tested
 on a New 2DS XL with Luma3DS. The original 3DS / 3DS XL / 2DS have about half the memory and a
 slower processor: Warblade shows a message there (hold L while starting it to try anyway).
 

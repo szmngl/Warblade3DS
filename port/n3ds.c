@@ -104,7 +104,7 @@ static bool EnoughMemory(bool isNew)
     if (s_memTotal >= MEM_NEEDED || (hidKeysHeld() & KEY_L))
         return true;
     snprintf(msg, sizeof(msg),
-             "Warblade for 3DS needs a New Nintendo 3DS, New 3DS XL, New 2DS XL or New 2DS: it "
+             "Warblade for 3DS needs a New Nintendo 3DS, New 3DS XL or New 2DS XL: it "
              "got %lu MB of memory and needs about %u MB.\n\n%s"
              "To try anyway (it may run out of memory or run slowly), hold L while starting it.",
              (unsigned long)(s_memTotal >> 20), MEM_NEEDED >> 20,
