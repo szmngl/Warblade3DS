@@ -48,7 +48,75 @@ static int s_canvasW = 800;             // for the frame being drawn
 #define CMDBUF_SIZE  (C3D_DEFAULT_CMDBUF_SIZE * 4)
 
 // Linear (GPU-visible) memory for textures; the rest of the program's memory is the normal heap.
-u32 __ctru_linear_heap_size = 80 * 1024 * 1024;
+// Our own version of libctru's start-up heap setup: libctru stops with a "panic" when the
+// fixed sizes don't fit, which is what an Old 3DS / 2DS (about 56 MB for the program, not
+// 124 MB) showed at start. Here the linear heap shrinks to fit, and main() explains instead.
+#define LINEAR_WANTED  (80u << 20)          // what the game is made and tested with
+#define HEAP_MIN       (16u << 20)          // normal heap kept at the least
+#define MEM_NEEDED     (LINEAR_WANTED + HEAP_MIN)  // below: "needs a New 3DS" (New 3DS: ~120 MB)
+static u32 s_memTotal;                      // memory the program got, for that check
+
+extern char *fake_heap_start, *fake_heap_end;
+u32 __ctru_heap, __ctru_heap_size, __ctru_linear_heap, __ctru_linear_heap_size;
+
+void __system_allocateHeaps(void)
+{
+    Handle reslimit = 0;
+    s64 maxCommit = 0, currentCommit = 0;
+    ResourceLimitType type = RESLIMIT_COMMIT;
+    u32 remaining;
+
+    if (R_FAILED(svcGetResourceLimit(&reslimit, CUR_PROCESS_HANDLE)))
+        svcBreak(USERBREAK_PANIC);
+    svcGetResourceLimitLimitValues(&maxCommit, reslimit, &type, 1);
+    svcGetResourceLimitCurrentValues(&currentCommit, reslimit, &type, 1);
+    svcCloseHandle(reslimit);
+    remaining = (u32)(maxCommit - currentCommit) & ~0xFFFu;
+    s_memTotal = remaining;
+
+    __ctru_linear_heap_size = LINEAR_WANTED;
+    if (remaining < LINEAR_WANTED + HEAP_MIN)
+        __ctru_linear_heap_size = remaining > 2 * HEAP_MIN ? (remaining - HEAP_MIN) & ~0xFFFu
+                                                           : (remaining / 2) & ~0xFFFu;
+    __ctru_heap_size = remaining - __ctru_linear_heap_size;
+    if (__ctru_heap_size > OS_HEAP_AREA_END - OS_HEAP_AREA_BEGIN) {
+        __ctru_linear_heap_size += __ctru_heap_size - (OS_HEAP_AREA_END - OS_HEAP_AREA_BEGIN);
+        __ctru_heap_size = OS_HEAP_AREA_END - OS_HEAP_AREA_BEGIN;
+    }
+    if (R_FAILED(svcControlMemory(&__ctru_heap, OS_HEAP_AREA_BEGIN, 0, __ctru_heap_size,
+                                  MEMOP_ALLOC, MEMPERM_READ | MEMPERM_WRITE)) ||
+        R_FAILED(svcControlMemory(&__ctru_linear_heap, 0, 0, __ctru_linear_heap_size,
+                                  MEMOP_ALLOC_LINEAR, MEMPERM_READ | MEMPERM_WRITE)))
+        svcBreak(USERBREAK_PANIC);
+    mappableInit(OS_MAP_AREA_BEGIN, OS_MAP_AREA_END);
+    fake_heap_start = (char *)__ctru_heap;
+    fake_heap_end = fake_heap_start + __ctru_heap_size;
+}
+
+// Too little memory (Old 3DS / 2DS, or the 3dsx started without the full memory): say so in the
+// system's error window instead of failing somewhere later. Holding L at start tries anyway.
+static bool EnoughMemory(bool isNew)
+{
+    char msg[512];
+    errorConf err;
+
+    hidScanInput();
+    if (s_memTotal >= MEM_NEEDED || (hidKeysHeld() & KEY_L))
+        return true;
+    snprintf(msg, sizeof(msg),
+             "Warblade for 3DS needs a New Nintendo 3DS, New 3DS XL, New 2DS XL or New 2DS: it "
+             "got %lu MB of memory and needs about %u MB.\n\n%s"
+             "To try anyway (it may run out of memory or run slowly), hold L while starting it.",
+             (unsigned long)(s_memTotal >> 20), MEM_NEEDED >> 20,
+             isNew ? "With the .3dsx: start the Homebrew Launcher through a game (title "
+                     "takeover), or install the .cia.\n\n"
+                   : "This looks like an original 3DS / 2DS, which has less memory and a "
+                     "slower processor.\n\n");
+    errorInit(&err, ERROR_TEXT_WORD_WRAP, CFG_LANGUAGE_EN);
+    errorText(&err, msg);
+    errorDisp(&err);
+    return false;
+}
 
 // The main thread's stack (default 32 KB). The MP3 decoder alone wants about 16 KB of it.
 u32 __stacksize__ = 1024 * 1024;
@@ -2385,11 +2453,20 @@ int main(void)
     ptmuInit();                 // battery level, for the settings panel
     romfsInit();                // game data built into the .cia, if any
     APT_CheckNew3DS(&isNew);
+    if (!EnoughMemory(isNew)) {
+        romfsExit();
+        ptmuExit();
+        gfxExit();
+        return 0;
+    }
     if (isNew)
         gfxSetWide(true);       // 800x240 top screen (not on the original 2DS)
     s_wide = isNew;
     s_logNext = 1;              // line 0 is the current line
-    PortLog("Warblade for 3DS 1.0\n");
+    PortLog("Warblade for 3DS 1.0.1\n");
+    if (s_memTotal < MEM_NEEDED)
+        PortLog("Low memory: %lu MB (linear %lu MB)\n", (unsigned long)(s_memTotal >> 20),
+                (unsigned long)(__ctru_linear_heap_size >> 20));
     PortLog("A fire/OK  B rocket  X space  Y tab  START back  SELECT pause\n");
     PortLog("Touch screen = mouse.  L+R: this log  ZL: settings panel\n");
     PortLog("R+SELECT: stretch on/off   ZR: trainer\n");
