@@ -54,7 +54,8 @@ static int s_canvasW = 800;             // for the frame being drawn
 #define LINEAR_WANTED  (80u << 20)          // what the game is made and tested with
 #define HEAP_MIN       (16u << 20)          // normal heap kept at the least
 #define MEM_NEEDED     (LINEAR_WANTED + HEAP_MIN)  // below: "needs a New 3DS" (New 3DS: ~120 MB)
-static u32 s_memTotal;                      // memory the program got, for that check
+static u32 s_memTotal;                      // memory left for the heaps, for that check
+static u32 s_memMax, s_memUsed;             // the program's memory limit / used before the heaps
 
 extern char *fake_heap_start, *fake_heap_end;
 u32 __ctru_heap, __ctru_heap_size, __ctru_linear_heap, __ctru_linear_heap_size;
@@ -73,6 +74,8 @@ void __system_allocateHeaps(void)
     svcCloseHandle(reslimit);
     remaining = (u32)(maxCommit - currentCommit) & ~0xFFFu;
     s_memTotal = remaining;
+    s_memMax = (u32)maxCommit;
+    s_memUsed = (u32)currentCommit;
 
     __ctru_linear_heap_size = LINEAR_WANTED;
     if (remaining < LINEAR_WANTED + HEAP_MIN)
@@ -97,7 +100,7 @@ void __system_allocateHeaps(void)
 // system's error window instead of failing somewhere later. Holding L at start tries anyway.
 static bool EnoughMemory(bool isNew)
 {
-    char msg[512];
+    char msg[1024];
     errorConf err;
 
     hidScanInput();
@@ -106,12 +109,16 @@ static bool EnoughMemory(bool isNew)
     snprintf(msg, sizeof(msg),
              "Warblade for 3DS needs a New Nintendo 3DS, New 3DS XL or New 2DS XL: it "
              "got %lu MB of memory and needs about %u MB.\n\n%s"
-             "To try anyway (it may run out of memory or run slowly), hold L while starting it.",
+             "To try anyway (it may run out of memory or run slowly), hold L while starting it.\n\n"
+             "Details: %s, memory mode %lu, region %lu MB, limit %lu MB, in use %lu MB.",
              (unsigned long)(s_memTotal >> 20), MEM_NEEDED >> 20,
              isNew ? "With the .3dsx: start the Homebrew Launcher through a game (title "
                      "takeover), or install the .cia.\n\n"
                    : "This looks like an original 3DS / 2DS, which has less memory and a "
-                     "slower processor.\n\n");
+                     "slower processor.\n\n",
+             isNew ? "New 3DS" : "original 3DS", (unsigned long)osGetApplicationMemType(),
+             (unsigned long)(OS_KernelConfig->memregion_sz[0] >> 20),
+             (unsigned long)(s_memMax >> 20), (unsigned long)(s_memUsed >> 20));
     errorInit(&err, ERROR_TEXT_WORD_WRAP, CFG_LANGUAGE_EN);
     errorText(&err, msg);
     errorDisp(&err);
@@ -2464,9 +2471,10 @@ int main(void)
     s_wide = isNew;
     s_logNext = 1;              // line 0 is the current line
     PortLog("Warblade for 3DS 1.0.1\n");
-    if (s_memTotal < MEM_NEEDED)
-        PortLog("Low memory: %lu MB (linear %lu MB)\n", (unsigned long)(s_memTotal >> 20),
-                (unsigned long)(__ctru_linear_heap_size >> 20));
+    PortLog("Memory: mode %lu, limit %lu MB, in use %lu MB, linear %lu MB, heap %lu MB\n",
+            (unsigned long)osGetApplicationMemType(), (unsigned long)(s_memMax >> 20),
+            (unsigned long)(s_memUsed >> 20), (unsigned long)(__ctru_linear_heap_size >> 20),
+            (unsigned long)(__ctru_heap_size >> 20));
     PortLog("A fire/OK  B rocket  X space  Y tab  START back  SELECT pause\n");
     PortLog("Touch screen = mouse.  L+R: this log  ZL: settings panel\n");
     PortLog("R+SELECT: stretch on/off   ZR: trainer\n");
