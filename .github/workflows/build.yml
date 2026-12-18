@@ -9,6 +9,9 @@ on:
       addrs:
         description: Crash addresses to look up (hex, space separated)
         default: ''
+      release:
+        description: Publish this build as a release with this version (e.g. 1.1); empty = no
+        default: ''
 
 jobs:
   build:
@@ -70,25 +73,34 @@ jobs:
           path: warblade.cia
           if-no-files-found: error
 
-  # Publishing a Release (tag v1.0, v1.1, ...) builds it and attaches the .cia and .3dsx, so
-  # players can download them without a GitHub account (and install the .cia by QR code).
+  # A release (version 1.0, 1.1, ...) gets the .cia and .3dsx attached, so players can download
+  # them without a GitHub account (and install the .cia by QR code). Either run this workflow by
+  # hand with a version in "release", or publish a release on GitHub (the files are added).
   release:
-    if: github.event_name == 'release'
+    if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release != '')
     needs: [build, cia]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
-      - name: Attach the files to the release
+      - name: Publish the files
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ inputs.release }}
         run: |
+          case "$VERSION" in *[!0-9A-Za-z.-]*) echo "Version: letters, digits, dots only"; exit 1;; esac
           ls -l out
           (cd out && zip -q ../debug-symbols.zip warblade.elf warblade.map $(ls warblade.syms 2>/dev/null))
-          gh release upload "$TAG" out/warblade.cia out/warblade.3dsx debug-symbols.zip \
-            --clobber --repo "${{ github.repository }}"
+          if [ -n "$TAG" ]; then
+            gh release upload "$TAG" out/warblade.cia out/warblade.3dsx debug-symbols.zip --clobber
+          else
+            gh release create "v$VERSION" out/warblade.cia out/warblade.3dsx debug-symbols.zip \
+              --target "$GITHUB_SHA" --title "Warblade for 3DS $VERSION" \
+              --notes-file .github/release-notes.md --latest
+          fi

@@ -96,9 +96,9 @@ Other changes are marked "3DS port" in the code: file paths, and the trainer
 (`game/src/core/trainer.c`).
 
 ## Building
-GitHub Actions builds everything on each push (`.github/workflows/build.yml`); publishing
-a Release (tag such as `v1.1`) builds it and attaches the `.cia` and `.3dsx` to it
-(notes template: `.github/release-notes.md`). Locally, with
+GitHub Actions builds everything on each push (`.github/workflows/build.yml`); running it by
+hand with a version in `release` (or publishing a Release) puts the `.cia` and `.3dsx` on the
+Releases page (notes: `.github/release-notes.md`). Locally, with
 devkitARM, libctru, citro2d, citro3d and 3ds-zlib installed:
 
 ```
