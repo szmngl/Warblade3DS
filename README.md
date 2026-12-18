@@ -15,6 +15,11 @@ powering on), set **New 3DS CPU** to **Clock+L2**. With it off, some setups star
 the original 3DS memory (64 MB) even though it asks for the New 3DS amount (124 MB).
 
 ## Download
+> [!IMPORTANT]
+> **Luma3DS: set "New 3DS CPU" to "Clock+L2"** (hold SELECT while powering on, change the option,
+> press START). With it off, some setups give Warblade only the original 3DS memory and it
+> crashes at start or shows a "needs a New 3DS" message.
+
 **[Download the latest release](https://github.com/szmngl/Warblade3DS/releases/latest)**: `warblade.cia` (install with FBI,
 appears on the HOME Menu) or `warblade.3dsx` (Homebrew Launcher, goes in `sdmc:/3ds/`).
 

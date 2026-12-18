@@ -2471,7 +2471,7 @@ int main(void)
         gfxSetWide(true);       // 800x240 top screen (not on the original 2DS)
     s_wide = isNew;
     s_logNext = 1;              // line 0 is the current line
-    PortLog("Warblade for 3DS 1.0.1\n");
+    PortLog("Warblade for 3DS 1.0.2\n");
     PortLog("Memory: mode %lu, limit %lu MB, in use %lu MB, linear %lu MB, heap %lu MB\n",
             (unsigned long)osGetApplicationMemType(), (unsigned long)(s_memMax >> 20),
             (unsigned long)(s_memUsed >> 20), (unsigned long)(__ctru_linear_heap_size >> 20),
