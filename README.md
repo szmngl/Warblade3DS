@@ -113,7 +113,8 @@ is ignored by git: never commit game files.
 
 ## Credits
 - Warblade: Edgar M. Vigdal.
-- WarbladeSR decompilation: bbepis.
+- [WarbladeSR](https://github.com/bbepis/WarbladeSR) decompilation: bbepis (game/ is used with
+  his permission).
 - [devkitPro](https://devkitpro.org/) (devkitARM, libctru, citro2d, citro3d).
 - [dr_mp3](https://github.com/mackron/dr_libs) (David Reid), [stb_image and stb_vorbis](https://github.com/nothings/stb)
   (Sean Barrett).
@@ -121,3 +122,10 @@ is ignored by git: never commit game files.
   contributors; MIT, `port/libxmp/COPYING`), for the tracker music.
 - `meta/app.rsf` and the boot logo from [Steveice10/buildtools](https://github.com/Steveice10/buildtools);
   makerom from [3DSGuy/Project_CTR](https://github.com/3DSGuy/Project_CTR); bannertool.
+
+## Licence
+- `port/` (the 3DS code): MIT, see `port/LICENSE`. `port/libxmp`, dr_mp3 and stb keep their own
+  licences.
+- `game/`: from the WarbladeSR decompilation, used with bbepis's permission; it is not covered by
+  the MIT licence.
+- Warblade itself and its data belong to their owners and are not included: use your own copy.
