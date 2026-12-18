@@ -10,6 +10,10 @@ Needs a **New** 3DS family console: New 3DS, New 3DS XL or New 2DS XL. Made and 
 on a New 2DS XL with Luma3DS. The original 3DS / 3DS XL / 2DS have about half the memory and a
 slower processor: Warblade shows a message there (hold L while starting it to try anyway).
 
+**Crash or "needs a New 3DS" message on a New 3DS?** In the Luma3DS settings (hold SELECT while
+powering on), set **New 3DS CPU** to **Clock+L2**. With it off, some setups start Warblade with
+the original 3DS memory (64 MB) even though it asks for the New 3DS amount (124 MB).
+
 ## Download
 **[Download the latest release](https://github.com/szmngl/Warblade3DS/releases/latest)**: `warblade.cia` (install with FBI,
 appears on the HOME Menu) or `warblade.3dsx` (Homebrew Launcher, goes in `sdmc:/3ds/`).

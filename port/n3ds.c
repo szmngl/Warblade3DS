@@ -112,8 +112,9 @@ static bool EnoughMemory(bool isNew)
              "To try anyway (it may run out of memory or run slowly), hold L while starting it.\n\n"
              "Details: %s, memory mode %lu, region %lu MB, limit %lu MB, in use %lu MB.",
              (unsigned long)(s_memTotal >> 20), MEM_NEEDED >> 20,
-             isNew ? "With the .3dsx: start the Homebrew Launcher through a game (title "
-                     "takeover), or install the .cia.\n\n"
+             isNew ? "Luma3DS: hold SELECT while powering on and set \"New 3DS CPU\" to "
+                     "\"Clock+L2\". With it off, some setups start Warblade with the original "
+                     "3DS memory. (.3dsx: start the Homebrew Launcher through a game.)\n\n"
                    : "This looks like an original 3DS / 2DS, which has less memory and a "
                      "slower processor.\n\n",
              isNew ? "New 3DS" : "original 3DS", (unsigned long)osGetApplicationMemType(),
