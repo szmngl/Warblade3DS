@@ -8,10 +8,17 @@ decompilation of Warblade 1.34 by bbepis, with a 3DS platform layer in place of 
 
 Made and tested on a New 2DS XL with Luma3DS. Older 3DS models are untested.
 
+## Download
+**[Download the latest release](https://github.com/szmngl/Warblade3DS/releases/latest)**: `warblade.cia` (install with FBI,
+appears on the HOME Menu) or `warblade.3dsx` (Homebrew Launcher, goes in `sdmc:/3ds/`).
+
+Or install straight from the 3DS: open FBI -> *Remote Install* -> *Scan QR Code* and scan this:
+
+<img src="docs/qr-cia.png" alt="QR code: latest warblade.cia" width="200">
+
 ## Install
-1. Get the app: the Actions tab -> newest successful run -> artifacts:
-   - `warblade-cia`: install it with FBI. It appears on the HOME Menu.
-   - `warblade-3dsx`: for the Homebrew Launcher (`sdmc:/3ds/`).
+1. Install `warblade.cia` with FBI (or the QR code above). It appears on the HOME Menu.
+   Homebrew Launcher instead: put `warblade.3dsx` in `sdmc:/3ds/`.
 2. Copy your game's `data` folder to `sdmc:/3ds/warblade/data/`:
    - `warblade.pac`
    - `samples/` (sounds and voices)
@@ -89,7 +96,8 @@ Other changes are marked "3DS port" in the code: file paths, and the trainer
 (`game/src/core/trainer.c`).
 
 ## Building
-GitHub Actions builds everything on each push (`.github/workflows/build.yml`). Locally, with
+GitHub Actions builds everything on each push (`.github/workflows/build.yml`); pushing a tag
+such as `v1.1` also publishes a Release with the `.cia` and `.3dsx` (notes: `.github/release-notes.md`). Locally, with
 devkitARM, libctru, citro2d, citro3d and 3ds-zlib installed:
 
 ```
