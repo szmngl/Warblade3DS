@@ -2,6 +2,8 @@ name: Build 3DS app
 on:
   push:
   pull_request:
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       addrs:
@@ -68,25 +70,25 @@ jobs:
           path: warblade.cia
           if-no-files-found: error
 
-  # Pushing a version tag (v1.0, v1.1, ...) publishes a Release with the .cia and .3dsx, so
+  # Publishing a Release (tag v1.0, v1.1, ...) builds it and attaches the .cia and .3dsx, so
   # players can download them without a GitHub account (and install the .cia by QR code).
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'release'
     needs: [build, cia]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
-      - name: Publish the release
+      - name: Attach the files to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
         run: |
           ls -l out
           (cd out && zip -q ../debug-symbols.zip warblade.elf warblade.map $(ls warblade.syms 2>/dev/null))
-          gh release create "${GITHUB_REF_NAME}" out/warblade.cia out/warblade.3dsx debug-symbols.zip \
-            --title "Warblade for 3DS ${GITHUB_REF_NAME#v}" --notes-file .github/release-notes.md
+          gh release upload "$TAG" out/warblade.cia out/warblade.3dsx debug-symbols.zip \
+            --clobber --repo "${{ github.repository }}"
